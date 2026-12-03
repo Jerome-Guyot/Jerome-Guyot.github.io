@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Ink tile, paper "JG", amber dot: the site's palette in 32px. -->
+  <rect width="32" height="32" rx="6" fill="#20394f"/>
+  <text x="15" y="22.5" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif"
+        font-size="16" letter-spacing="-0.5" fill="#faf9f5">JG</text>
+  <circle cx="26" cy="24" r="2" fill="#dbad6c"/>
+</svg>

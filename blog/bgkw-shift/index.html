@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>From Assumptions to Isolation: The BGKW Shift · Jérôme Guyot</title>
+  <meta name="description" content="How separation between provers becomes a source of cryptographic security.">
+  <link rel="canonical" href="https://jerome-guyot.github.io/blog/bgkw-shift/">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="From Assumptions to Isolation: The BGKW Shift · Jérôme Guyot">
+  <meta property="og:description" content="How separation between provers becomes a source of cryptographic security.">
+  <meta property="og:url" content="https://jerome-guyot.github.io/blog/bgkw-shift/">
+  <meta property="og:image" content="https://jerome-guyot.github.io/blog/bgkw-shift/images/3_colorabilite.webp">
+  <meta name="twitter:card" content="summary">
+  <meta name="theme-color" content="#faf9f5" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#182731" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="/assets/fonts/plex-sans-400.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/assets/fonts/plex-serif-400.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/assets/css/fonts.css">
+  <link rel="stylesheet" href="/assets/css/site.css">
+  <script>
+    // Theme before first paint (no flash): saved choice, else the system setting.
+    (function () {
+      var saved = null;
+      try { saved = localStorage.getItem("theme"); } catch (e) {}
+      var dark = window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches;
+      document.documentElement.dataset.theme = saved || (dark ? "dark" : "light");
+    })();
+  </script>
+  <script defer src="/assets/js/site.js"></script>
+  <script>
+    window.MathJax = {
+      tex: {
+        inlineMath: [["$", "$"], ["\\(", "\\)"]],
+        displayMath: [["$$", "$$"], ["\\[", "\\]"]],
+        processEscapes: true
+      },
+      options: { skipHtmlTags: ["script", "noscript", "style", "textarea", "pre", "code"] }
+    };
+  </script>
+  <script defer src="/assets/vendor/mathjax/tex-chtml.js"></script>
+  <script data-goatcounter="https://jerome-guyot.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+  <link rel="alternate" type="application/rss+xml" title="Jérôme Guyot — Blog" href="/feed.xml">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <nav aria-label="Main">
+      <a href="/">About</a>
+      <a href="/publications/">Publications</a>
+      <a href="/talks/">Talks</a>
+      <a href="/blog/" aria-current="page">Blog</a>
+      <a href="/cv/">CV</a>
+    </nav>
+    <button class="theme-toggle" type="button" aria-label="Dark mode" aria-pressed="false">
+      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.4"/>
+        <path d="M12 4a8 8 0 0 1 0 16Z" fill="currentColor"/>
+      </svg>
+    </button>
+  </header>
+
+  <main id="main">
+<article class="reading reading--blog">
+  <a class="back-link" href="/blog/"><span aria-hidden="true">←</span> All blog</a>
+
+  <div class="article-labels">
+    <ul class="tags" aria-label="Topics">
+<li class="tag">Cryptography</li></ul>
+
+    <time class="article-date" datetime="2025-10-30">30 October 2025</time>
+  </div>
+  <h1>From Assumptions to Isolation: The BGKW Shift</h1>
+
+    <p class="article-lead">How separation between provers becomes a source of cryptographic security.</p>
+
+  
+
+  <div class="prose">
+    <blockquote>
+<p><em>Imagine a single, all-powerful prover, then split it in two, and forbid them to speak. In that silence, BGKW discovered that separation itself can be a source of security.</em></p>
+</blockquote>
+<figure><img src="images/banner_better.webp" alt="Banner" width="1480" height="880" loading="lazy" decoding="async"></figure>
+<p>After years of research, you finally manage to prove that <strong>NP</strong> $\neq$ <strong>P</strong>, you are very excited to share your groundbreaking result. Still, before publishing it you would like to check if your proof is correct. Your first idea is to interact with one of your collegues to evaluate the correctness of the proof. However, in case the proof turns out to be false, you would still like to somehow "hide" the proof techniques from them until you can patch the proof. Formally, you become a <strong>prover</strong>, trying to convince a <strong>verifier</strong> that a statement is true, in this case "the proof is correct". In addition to the verification, you require that your colleague learns nothing beyond the fact that the proof is correct. </p>
+<p>As surprising as it might be, for some statements, we actually can do such proofs. In 1985, Goldwasser, Micali, and Rackoff defined these proofs as <strong>zero-knowledge proofs</strong> (as they leak $0$ bit of knowledge) and constructed one for a particular language in <strong>NP</strong>.</p>
+<p>In 1988, Ben-Or, Goldwasser, Kilian, and Wigderson (BGKW) revealed something beautifully counterintuitive. Zero-knowledge proofs had, until then, seemed to rely on computational assumptions: limits on what an adversary could compute. BGKW showed another path, one that doesn't weaken power, but divides it physically. By replacing a single prover with two non-communicating ones, they turned <em>separation</em> into a cryptographic primitive.</p>
+<p>Through this post we will explore the notion of multi-prover interactive proofs (MIP), zero-knowledge proofs, and observe how BGKW found a new paradigm: obtaining security using the structure of the interaction rather than a computational assumption. This post is the first of a serie of blog posts which aims at explaining the techniques of BGKW. More than a formal proofs, we will slowly describe the notions that appear in BGKW and study them on their own. In a way, explaining BGKW is an excuse to explore notions that are ubiquitous in cryptography and complexity theory.</p>
+<p>This serie will be relatively self-contained as almost all notions will be defined. However some level of familiarity with theoretical computer science is assumed. In particular, in this post, it is assumed that the reader is familiar with the notions of languages, complexity classes, and graphs.</p>
+<hr />
+<h2 id="1-from-computation-to-verification-the-gmr-foundation">1. From Computation to Verification: The GMR Foundation</h2>
+<p>Complexity theory is classically defined by the amount of "power" needed to compute a given function or solve a problem. However, this computational viewpoint is not always the most intuitive. In particular, non-determinism considers the existence of a computation path that leads to acceptance. One can instead think of the path as the <em>proof</em>, and the verifier as checking it step by step.</p>
+<p>More concretely, <strong>NP</strong> can be defined as the set of languages $L$ for which there exists a family of proofs $\pi_L(x)$ for all $x \in L$ and a verifier $V_L$ such that for any $x \in L$, given $\pi_L(x)$ the verifier accepts, and if $x\notin L$ then for any proof $\pi$ the verifier rejects. This shift from computation verification offers a new lens for understanding complexity theory. </p>
+<div class="box box--example">
+<p><strong>Graph 3-colorability</strong></p>
+<p>Let $L$ be the language of graphs such that there is a way to color the vertices in either red, blue or green for which no edge will be monochromatic. The language $L$ is the collection of such graphs, and the problem of $3$-colorability is to decide whether a graph $G$ is in $L$ or not (i.e., is $3$-colorable or not). </p>
+<figure><img src="images/3_colorabilite.webp" alt="3-colorability" width="887" height="418" loading="lazy" decoding="async"></figure>
+<p>The $3$-colorability problem is in <strong>NP</strong> (and is actually <strong>NP</strong>-complete) since if $G \in L$ then there exists a path leading to acceptance: the one where the machine chooses a valid coloring and verifies it. However, if $G \notin L$ then for any $3$-coloring, there will be a monochromatic edge. In the prover–verifier model, the proof corresponds to a coloring $c$ for the graph $G$ and $V$ checks that no edge is monochromatic. </p>
+<p>Note that in this protocol, if $G\in L$, the verifier $V$ learns a valid $3$-coloring for the graph $G$. Hence, while the proof convinces $V$ that $G$ is $3$-colorable, it reveals additional information, meaning the protocol is <em>not zero-knowledge</em>.</p>
+</div>
+<p>A natural extension is to allow the verifier to be randomized. This gives rise to the class <strong>MA</strong> (Merlin-Arthur), introduced by Babai in 1985, where an all-powerful Merlin provides a proof that the probabilistic verifier Arthur can efficiently check. <strong>MA</strong> is believed to be strictly larger than <strong>NP</strong>.</p>
+<figure><img src="images/AM.webp" alt="Arthur-Merlin" width="1081" height="619" loading="lazy" decoding="async"></figure>
+<p>Merlin, ever generous with his proofs, now wishes to receive messages. So Arthur and Merlin begin an interactive protocol, the setting that defines the class <strong>IP</strong>.</p>
+<p>In an interactive proof system, the verifier doesn't trust the prover, it demands a <em>convincing conversation</em> instead. The prover might be infinitely powerful, the verifier is not. The magic lies in interaction: if the prover can answer every question in a way consistent with a valid proof, the verifier gains confidence in the claim's truth.</p>
+<p>This idea turned out to be quite powerful. In 1992, Shamir proved the surprising result  <strong>IP</strong>=<strong>PSPACE</strong>, building on a sequence of works by Lund, Karloff, Fortnow, and Nisan.</p>
+<p>The notion of interactive proofs was introduced earlier by Goldwasser, Micali, and Rackoff in 1985. In the same work, they introduced an even subtler concept: zero-knowledge. A zero-knowledge proof convinces the verifier that a statement is true, but reveals nothing about why. In other words, Arthur learns only that the claim holds, not any additional information. Formally, zero-knowledge is defined by requiring that whatever the verifier sees during the interaction could have been generated by itself, without the prover’s help.</p>
+<div class="box box--definition">
+<p><strong>Definition (Zero-Knowledge).</strong><br />
+An interactive proof $(P,V)$ for a language $L$ is <em>zero-knowledge</em> if for every probabilistic polynomial-time verifier $V^*$, there exists a probabilistic polynomial-time simulator $S$ such that for all $x \in L$:</p>
+<p>$$  
+\text{View}_{V^*}[P(x) \leftrightarrow V^*(x)] \approx S(x)
+$$</p>
+<p>where $\text{View}_{V^*}[P(x) \leftrightarrow V^*(x)]$ is the verifier's entire transcript of messages with the prover.</p>
+<p>The relation $\approx$ denotes closeness of distributions:
+- For <strong>perfect zero-knowledge</strong> ($\equiv$): the distributions are identical
+- For <strong>statistical zero-knowledge</strong> ($\approx_s$): the distributions have negligible statistical distance
+- For <strong>computational zero-knowledge</strong> ($\approx_c$): the distributions are computationally indistinguishable</p>
+</div>
+<p>The intuitive way to understand this definition is to observe that if a simulator, not possessing the knowledge of the prover, can imitate the interaction, then it must be that the message of the prover does not contain anything that requires this special knowledge. Hence, the verifier does not learn anything except that the statement is true. </p>
+<p>To achieve zero-knowledge with a single prover, GMR relied on <em>computational assumptions</em>, such as the difficulty of factoring large numbers. The prover would commit to values using cryptographic primitives, and soundness followed from the assumption that the verifier couldn't break these primitives. By 1987, Goldreich, Micali, and Wigderson had shown that zero-knowledge proofs exist for all of NP, assuming the existence of one-way functions. </p>
+<p>Before going further in the different assumptions one can use to get security, let us explain how GMW get zero-knowledge proofs for <strong>NP</strong>. The protocol of GMW uses bit commitment as its main primitive and uses computational assumptions to build a bit commitment protocol. <strong>Bit commitment</strong> is a cryptographic primitive that allows a party $A$ to commit to a value $b$ while keeping it hidden. You can think of it as putting $b$ inside a locked chest and giving the chest to another party $B$. The scheme has two essential properties: 
+  - <strong>Hiding</strong>: $B$ cannot learn the value of before opens the commitment.
+  - <strong>Binding</strong>: Once $A$ has committed, they cannot later change the value of $b$.</p>
+<p>Later, $A$ can send the “key” to open the chest, revealing $b$ and allowing $B$ to verify it. This primitive will be the topic of a future blog post, so we will not define it formally here.</p>
+<div class="box box--example">
+<p><strong>Example — Graph 3-Colorability is in ZK-IP</strong></p>
+<p>Let $G = (V, E)$ be a graph that the prover $P$ claims to be 3-colorable. Denote by $c : V \mapsto$ {red, blue, green} the coloring they use, and let $\pi$ be a random permutation on the colors (chosen by the prover before the protocol and kept secret from the verifier). We will write $Com(b)$ to denote the commitment of $b$ : the chest containing $b$, and $k(b)$ will be the "key" for the chest containing $b$. The protocol proceeds as follows:</p>
+<ol>
+<li>The prover commits to his permuted coloring by sending $(Com(\pi \circ c(v_i)))_{i \leq \vert V \vert }$. </li>
+<li>The verifier $V$ chooses vertices $v_1, v_2$ uniformly at random such that either $v_1 = v_2$ or $(v_1, v_2) \in E$, and sends $v_1$ to $P_1$ and $v_2$ to $P_2$.  </li>
+<li>$P_1$ sends $k(\pi \circ c(v_1))$ and $k(\pi \circ c(v_2))$.  </li>
+<li>$V$ checks that the openings are consistent with the commitment, and then accepts if and only if:<ul>
+<li>$\pi \circ c(v_1) = \pi \circ c(v_2)$ when $v_1 = v_2$.</li>
+<li>$\pi \circ c(v_1) \neq \pi \circ c(v_2)$ when $(v_1, v_2) \in E$.</li>
+</ul>
+</li>
+</ol>
+</div>
+<p>It is important to note that the zero-knowledge property obtained here is <em>computational zero-knowledge</em>. In fact, we will prove in another post that no bit commitment between two parties can be statistically hiding and binding. Thus, in this protocol, we use a statistically binding and computationally hiding commitment, thus leading to computational zero-knowledge. </p>
+<p>Proving that <strong>NP</strong> $\subseteq$ <strong>ZK-IP</strong> was a remarkable achievement, but it left open a tantalizing question: <em>must</em> zero-knowledge depend on computational hardness? BGKW asked a different question: what if we don't restrict the prover's power, only divide it into two provers that could contradict each other when lying?</p>
+<hr />
+<h2 id="2-two-rooms-one-verifier">2. Two Rooms, One Verifier</h2>
+<p>The setup is simple to imagine and powerful to reason about. Take two provers, and put them in separate rooms, and consider the verifier as a cop. The verifier will interrogate the provers check if their answers are consistent, just like in a police questioning. The provers might have agreed on an alibi beforehand, but once inside the interrogation room, they cannot deviate from this strategy as it won't be consistent with the other prover's answers.</p>
+<figure><img src="images/mip_beige.webp" alt="MIP Proof System" width="1317" height="681" loading="lazy" decoding="async"></figure>
+<p>This spatial separation forces the provers into a kind of <em>logical transparency</em>: each must behave as if it were a consistent oracle for the same underlying proof, yet without coordination during the interaction. That constraint (no signalling, no message passing during execution) can replace computational hardness as the source of soundness.</p>
+<p>The key insight is that honest provers can agree on a strategy beforehand and execute it flawlessly, but <em>dishonest</em> provers trying to prove a false statement will have to eventually give inconsistent answers when questioned separately. The verifier exploits this by asking correlated questions designed to catch any deviation from a valid proof. More formally, multi-prover interactive proofs are defined in the following way : </p>
+<div class="box box--definition">
+<p><strong>Definition (Multi-Prover Interactive Proof).</strong><br />
+Let $L \subseteq \{0,1\}^*$ be a language. A <em>k-prover interactive proof system</em> for $L$ consists of:</p>
+<ul>
+<li>A verifier $V$ running in probabilistic polynomial time.</li>
+<li>$k$ provers $P_1, \dots, P_k$ that cannot communicate once the protocol starts.</li>
+</ul>
+<p>The protocol defines a sequence of rounds where $V$ sends queries $q_i$ to each prover $P_i$ and receives responses $r_i$.</p>
+<p>The system satisfies:</p>
+<ol>
+<li><strong>Completeness:</strong> If $x \in L$, there exist strategies for the provers so that $V$ accepts with probability $\frac{2}{3}$.</li>
+<li><strong>Soundness:</strong> If $x \notin L$, then for <em>any</em> strategies of the provers (including strategies coordinated before the protocol begins), $V$ accepts with probability at most $\frac{1}{3}$.</li>
+</ol>
+</div>
+<p>To get familiar with the multi-prover interactive proof (MIP) model and zero-knowledge, let us introduce it through a simple example of a perfect zero-knowledge MIP protocol (PZK-MIP).</p>
+<div class="box box--example">
+<p><strong>Example — Graph 3-Colorability is in PZK-MIP</strong></p>
+<p>Let $G = (V, E)$ be a graph that the provers $P_1, P_2$ claim to be 3-colorable. Denote by $c : V \mapsto$ {red, blue, green} the coloring they use, and let $\pi$ be a random permutation on the colors (chosen by the provers before the protocol and kept secret from the verifier). The protocol proceeds as follows:</p>
+<ol>
+<li>The verifier $V$ chooses vertices $v_1, v_2$ uniformly at random such that either $v_1 = v_2$ or $(v_1, v_2) \in E$, and sends $v_1$ to $P_1$ and $v_2$ to $P_2$.  </li>
+<li>$P_1$ sends $\pi \circ c(v_1)$, and $P_2$ sends $\pi \circ c(v_2)$.  </li>
+<li>$V$ accepts if and only if:<ul>
+<li>$\pi \circ c(v_1) = \pi \circ c(v_2)$ when $v_1 = v_2$.</li>
+<li>$\pi \circ c(v_1) \neq \pi \circ c(v_2)$ when $(v_1, v_2) \in E$.</li>
+</ul>
+</li>
+</ol>
+<p><strong>Completeness.</strong><br />
+If the graph is 3-colorable, the honest provers share a valid coloring $c$. Their answers are always consistent and satisfy the verifier’s test, so the verifier always accepts.</p>
+<p><strong>Soundness.</strong><br />
+If $G$ is not 3-colorable, then for any purported coloring $c$ there exists at least one monochromatic edge. The case when $v_1=v_2$ forces the provers to be consistent. Thus they need to answer according to some fixed coloring $c'$, which as mentioned before must contain a monochromatic edge. Hence, with probability at least $\frac{1}{|E|}$, when the verifier samples an edge, it might detect the inconsistency and rejects. </p>
+<p><strong>Perfect Zero-Knowledge.</strong><br />
+Given any verifier $V^*$, the simulator $S$ proceeds as follows: it first samples the pair of questions $(v_1, v_2)$ according to $V^*$’s strategy, and then chooses colors $c(v_1), c(v_2)$ that satisfy the verifier’s acceptance condition. It outputs $(\pi \circ c(v_1), \pi \circ c(v_2))$, where $\pi$ is a random permutation of the three colors. Since $\pi \circ c(v_i)$ is uniformly random in {red, blue, green} conditioned on the acceptance test, the view of $V^*$ in the real interaction is identically distributed to the simulator’s output. Hence, the protocol is <em>perfect zero-knowledge</em>.</p>
+</div>
+<p>In the single-prover setting, we rely on a bit-commitment scheme to force the prover to fix its coloring before seeing the verifier’s question. In the multi-prover setting, this extra step isn’t needed, the separation of the provers, along with consistency checks, already ensures that their answers come from a single, consistent coloring. In other words, physics itself plays the role of the commitment.</p>
+<hr />
+<h2 id="3-what-bgkw-achieved">3. What BGKW Achieved</h2>
+<p>Formally, BGKW introduced the notion of a <strong>multi-prover interactive proof (MIP)</strong> and used it to construct a <strong>perfect zero-knowledge proof for all of NEXP</strong> <em>without any cryptographic assumptions</em>. To be more precise, BGKW proved that <strong>MIP</strong> = <strong>perfect zero-knowledge MIP</strong> with two provers. Combining this with the independent result of Fortnow, Rompel, and Sipser, who showed that <strong>MIP</strong> = <strong>NEXP</strong>, we obtain the following theorem.</p>
+<div class="box box--theorem">
+<p><strong>Theorem (BGKW, 1988).</strong> There exists a two-prover interactive proof system for every language in <strong>NEXP</strong> that is statistically sound and perfectly zero-knowledge, even against computationally unbounded provers.</p>
+</div>
+<p>This result was remarkable for several reasons:</p>
+<ol>
+<li>
+<p><strong>No computational assumptions</strong>: Unlike GMR and GMW's constructions, BGKW's protocol achieves <em>perfect</em> zero-knowledge without assuming hardness of any computational problem.</p>
+</li>
+<li>
+<p><strong>New kind of limitation</strong>: They showed that computational limitations could be replaced by physical limitations. </p>
+</li>
+<li>
+<p><strong>Expressive power</strong>: Around the same time, Fortnow, Rompel, and Sipser independently showed that <strong>MIP</strong> = <strong>NEXP</strong>, demonstrating that multi-prover systems are far more powerful than single-prover systems (which capture only <strong>PSPACE</strong>).</p>
+</li>
+</ol>
+<p>The construction of BGKW builds on several intermediate lemmas that are of independent interest. </p>
+<ol>
+<li>
+<p><strong>MIP(2)</strong> = <strong>MIP</strong> where <strong>MIP(2)</strong> denotes the set of languages having an MIP using only 2 provers. We will develop this technique in another blog post, but the intuitive idea to transform a $k$-prover proof into a $2$-prover proof is to have a prover $P_1$ "simulate" the $k$-prover proof, while the other prover $P_2$ serves as a consistency check: $V$ sends one question from the $k$-prover proof to $P_2$ and checks that the answer is consistent with the simulation of $P_1$. </p>
+</li>
+<li>
+<p>Any language $L \in \textbf{MIP(2)}$ has an MIP(2) where the honest provers are always accepted. In this case we say that the MIP has perfect completeness. </p>
+</li>
+<li>
+<p>Any perfectly complete MIP with $2$ provers can be made perfectly zero-knowledge. </p>
+</li>
+</ol>
+<p>Finally, combining these three lemmas gives that any language $L$ in <strong>MIP</strong> has a perfect zero-knowledge $2$ prover MIP. </p>
+<hr />
+<h2 id="4-the-shift-in-perspective">4. The Shift in Perspective</h2>
+<p>BGKW didn't just add another proof system. They reframed the nature of cryptographic security. Before them, we built security by limiting what an adversary <em>could do</em>. After them, we began to see security as something that could emerge from the <em>structure of interaction</em> itself.</p>
+<figure><img src="images/limitations.webp" alt="Different limitatons" width="1014" height="496" loading="lazy" decoding="async"></figure>
+<p>In the GMR/GMW approach, security relies on the unproven assumption that the adversary isn't strong enough to break the bars of the cage (for example, that they cannot factor large numbers efficiently). The verifier must trust in this mathematical assumption. If the assumption one day fails (perhaps via a new algorithm or a quantum computer), the entire cage dissolves, and the security is gone.</p>
+<p>In BGKW, the provers can be infinitely powerful, but they are trapped by the physics of the setup. The maze's walls are the physical isolation between them. The verifier's trust shifts from a computational assumption to a verifiable, physical constraint: the provers cannot communicate. Security is no longer based on what the provers can't compute, but what they can't coordinate.</p>
+<p>This shift from computation to structure was not just a philosophical curiosity. It provided a powerful new tool. By treating <em>isolation itself as a cryptographic primitive</em>, BGKW unlocked a way to build protocols that don't rely on any computational hardness assumptions.</p>
+<p>This new perspective is the conceptual seed that would blossom into a vast array of seemingly unrelated fields. Researchers began to ask: what else can we achieve by exploiting the structure of an interaction? This line of thinking led directly to the discovery of Probabilistically Checkable Proofs (PCPs), new frontiers in quantum mechanics via non-local games, and even to the remarkable result that $\textbf{MIP}^{*}=\textbf{RE}$, connecting interactive proofs to the limits of computation itself. </p>
+<hr />
+<h2 id="5-what-bgkw-opened-the-way-to">5. What BGKW Opened the Way To</h2>
+<p>The BGKW framework became a cornerstone for numerous subsequent developments:</p>
+<h3 id="probabilistically-checkable-proofs-pcp">Probabilistically Checkable Proofs (PCP)</h3>
+<p>In the early 1990s, researchers realized that multi-prover interactive proofs could be reformulated as <em>proof checking</em>: instead of two separate provers, imagine a single static proof that the verifier queries at random locations. The key insight, developed by Babai, Fortnow, Levin, and Szegedy (1991) and culminating in the PCP Theorem by Arora-Safra (1998) and Arora-Lund-Motwani-Sudan-Szegedy (1998), was that MIP protocols could be transformed into such checkable proofs : think of the static proof as the strategy shared by the provers, and each query as a question from the verifier to a different prover of the system.</p>
+<p>The PCP Theorem states that every language in <strong>NP</strong> has a proof that can be verified by reading only a <em>constant</em> number of (randomly chosen) bits. This remarkable result emerged directly from understanding the structure of multi-prover systems.</p>
+<h3 id="hardness-of-approximation">Hardness of Approximation</h3>
+<p>The PCP Theorem immediately implied hardness results for approximation problems. The connection between multi-prover proofs and combinatorial optimization problems revolutionized our understanding of which problems are hard to approximate. For instance, it showed that approximating MAX-3SAT within certain factors is <strong>NP</strong>-hard, a result whose proof became possible using MIP/PCP connection.</p>
+<h3 id="non-local-games-and-quantum-foundations">Non-Local Games and Quantum Foundations</h3>
+<p>In quantum information theory, multi-prover interactive proofs found an unexpected second life as <em>non-local games</em>. When provers share quantum entanglement, they can sometimes coordinate their answers in ways that seem impossible classically, violating Bell inequalities. Work by Cleve, Høyer, Toner, and Watrous (2004) showed that quantum strategies in non-local games can outperform any classical strategy, connecting BGKW's framework to fundamental questions in physics.</p>
+<h3 id="mip-and-the-computability-frontier">MIP* and the Computability Frontier</h3>
+<p>Most dramatically, in 2020, Ji, Natarajan, Vidick, Wright, and Yuen proved that $\textbf{MIP}^{*}=\textbf{RE}$ (where $\textbf{MIP}^{*}$ denotes multi-prover systems where provers can share quantum entanglement, and <strong>RE</strong> is the class of recursively enumerable languages). This shocking result showed that quantum multi-prover systems can decide <em>undecidable</em> problems, a result with implications for the Connes embedding conjecture in operator algebras and Tsirelson's problem in quantum mechanics.</p>
+<h3 id="the-power-of-no-signaling-proofs">The Power of No-Signaling Proofs</h3>
+<p>In 2013, Kalai, Raz, and Rothblum revisited the idea of isolation from a modern perspective. They defined the class $\textbf{MIP}^{\text{NS}}$, where provers are allowed arbitrary no-signaling correlations : joint strategies that forbid communication but may otherwise be non-classical (even non-quantum). They proved that $\textbf{MIP}^{\text{NS}} = \textbf{EXP}$ : under these extremely generous correlations, the system’s power collapses to exponential time as it becomes too difficult for the prover to ensure soundness. This result formalized the intuition behind BGKW: separation alone can guarantee soundness. Moreover, KRR showed how to transform such no-signaling proofs into efficient <strong>one-round delegation protocols</strong>, allowing a verifier to check exponential computations with minimal interaction. In that sense, BGKW’s “two silent provers” evolved into a general framework for delegating trust through structure.</p>
+<h3 id="information-theoretic-cryptography">Information-Theoretic Cryptography</h3>
+<p>BGKW's approach inspired a broader research program in <em>information-theoretic cryptography</em>, where security is based on physical constraints (like non-communication, bounded storage, or noisy channels) rather than computational assumptions. This includes quantum key distribution, bounded-storage models, and secure multi-party computation with honest majorities.</p>
+<p><strong>Remark</strong>: Notice that the evolution of the expressive power of an MIP system according to the amount of correlation provers can use is surprising. Recall that classical strategies are included in the space of quantum strategies, which is itself included in the space of non-signaling strategies. And we have that $\textbf{MIP}=\textbf{NEXP}$, 
+$\textbf{MIP}^{*}=\textbf{RE}$ and $\textbf{MIP}^{NS}=\textbf{EXP}$. While the difference of power between the quantum case and the other is completely unexpected, the non-monotone variation of the expressiveness is understandable. Compared to an MIP, MIP$^*$ offers more power to the provers, but not enough for them to cheat easily. However, in an $MIP^{\text{NS}}$, the provers are so powerful and correlated, that the cross-interogation technique only work for "easier" languages (in <strong>EXP</strong>). </p>
+<hr />
+<h2 id="6-the-broader-context-where-bgkw-fits">6. The Broader Context: Where BGKW Fits</h2>
+<p>To understand BGKW's place in the landscape of complexity theory:</p>
+<p><strong>Before BGKW (1985-1987):</strong>
+- GMR (1985): Interactive proofs and zero-knowledge based on computational assumptions
+- Babai (1985): Arthur-Merlin games, showing the power of randomness in verification
+- GMW (1987): Zero-knowledge proofs for all of NP assuming one-way functions exist</p>
+<p><strong>BGKW (1988):</strong>
+- Multi-prover interactive proofs achieving perfect zero-knowledge for NEXP without assumptions
+- Fortnow-Rompel-Sipser (1988): MIP = NEXP (independent work)
+- Kilian (1988) : Oblivious transfer implies oblivious circuit evaluation</p>
+<p><strong>After BGKW (1990s-present):</strong>
+- BFLS (1991): Connection between MIP and PCPs
+- AS, ALMSS (1998): PCP Theorem and hardness of approximation
+- CHSH, CHTW (2004): Quantum non-local games
+- KRR (2013) : MIP$^{NS}$ = EXP
+- JNVWY (2020): MIP* = RE</p>
+<p>BGKW's paper sits at a critical juncture: it completed the foundational understanding of interactive proofs while simultaneously opening entirely new research directions that continue to yield surprises decades later. </p>
+<p>From assumptions to isolation, BGKW’s insight continues to echo, showing that sometimes, security arises not from hardness, but from structure.</p>
+<hr />
+<h2 id="7-what-comes-next">7. What Comes Next</h2>
+<p>This post sets the stage for a short series exploring how BGKW fits within the broader theory of proof systems and zero-knowledge, and diving deep into the technical machinery that makes their construction work.</p>
+<blockquote>
+<p><strong>Up next:</strong><br />
+- PCPs : Why read the proof when you can roll dice ?
+- Bit commitment : How to Swear Formally. 
+- MIP(2) = NEXP : When Two Beat One, and More Adds Nothing
+- Branching Programs : Circuits are Overrated.
+- Oblivious bit transfer : How to Formally Send a Message in a Bottle.
+- Oblivious circuit evaluation from oblivious bit transfer : How to use Wi-Fi Outage to your Advantage.
+- PZK-MIP = MIP: Zero-Knowledge Meets Multi-Prover Power.</p>
+</blockquote>
+<p>Stay tuned, we'll slowly build our way from this conceptual starting point to the precise mechanics of BGKW's protocol, exploring and describing the different objects and techniques we meet along the way.</p>
+<div class="box box--display">
+<p><strong>Acknowledgments</strong>: I warmly thank Arthur Pesah for his feedbacks on an earlier version of this post. </p>
+</div>
+<hr />
+<h2 id="references">References</h2>
+<p><strong>Foundational Papers:</strong></p>
+<ol>
+<li>
+<p>S. Goldwasser, S. Micali, and C. Rackoff. <em>The knowledge complexity of interactive proof systems.</em> SIAM Journal on Computing, 18(1):186-208, 1989. (Originally appeared in STOC 1985)</p>
+</li>
+<li>
+<p>M. Ben-Or, S. Goldwasser, J. Kilian, and A. Wigderson. <em>Multi-prover interactive proofs: How to remove intractability assumptions.</em> In Proceedings of STOC, 1988.</p>
+</li>
+<li>
+<p>O. Goldreich, S. Micali, and A. Wigderson. <em>Proofs that yield nothing but their validity or all languages in NP have zero-knowledge proof systems.</em> Journal of the ACM, 38(3):690-728, 1991.</p>
+</li>
+<li>
+<p>L. Fortnow, J. Rompel, and M. Sipser. <em>On the power of multi-prover interactive protocols.</em> Theoretical Computer Science, 134(2):545-557, 1994. (Originally appeared in Structure in Complexity Theory, 1988)</p>
+</li>
+<li>
+<p>Joe Kilian. <em>Founding cryptography on oblivious transfer</em>. In 20th Annual ACM Symposium on Theory of Computing pages 20–31, 1988</p>
+</li>
+<li>
+<p>Shamir, Adi. <em>Ip= pspace</em>. Journal of the ACM 39.4 (1992): 869-877</p>
+</li>
+</ol>
+<p><strong>PCP and Approximation:</strong></p>
+<ol start="7">
+<li>
+<p>L. Babai, L. Fortnow, L. Levin, and M. Szegedy. <em>Checking computations in polylogarithmic time.</em> In Proceedings of STOC, 1991.</p>
+</li>
+<li>
+<p>S. Arora and S. Safra. <em>Probabilistic checking of proofs: A new characterization of NP.</em> Journal of the ACM, 45(1):70-122, 1998.</p>
+</li>
+<li>
+<p>S. Arora, C. Lund, R. Motwani, M. Sudan, and M. Szegedy. <em>Proof verification and the hardness of approximation problems.</em> Journal of the ACM, 45(3):501-555, 1998.</p>
+</li>
+<li>
+<p>Y. Kalai, R. Raz, and R. Rothblum. <em>How to Delegate Computations: The Power of No-Signaling Proofs.</em> J. ACM, 69, 1 (2021), Article 1, 82 pages. issn:0004-5411 https://doi.org/10.1145/3456867</p>
+</li>
+</ol>
+<p><strong>Quantum Extensions:</strong></p>
+<ol start="11">
+<li>
+<p>R. Cleve, P. Høyer, B. Toner, and J. Watrous. <em>Consequences and limits of nonlocal strategies.</em> In Proceedings of CCC, 2004.</p>
+</li>
+<li>
+<p>Z. Ji, A. Natarajan, T. Vidick, J. Wright, and H. Yuen. <em>MIP</em> = RE.* Communications of the ACM, 64(11):131-138, 2021. (Originally appeared in arXiv:2001.04383, 2020)</p>
+</li>
+</ol>
+<p><strong>Context:</strong></p>
+<ol start="13">
+<li>L. Babai. <em>Trading group theory for randomness.</em> In Proceedings of STOC, 1985.</li>
+</ol>
+<hr />
+  </div>
+
+</article>
+  </main>
+
+  <footer class="site-footer">
+    <span>© 2026 Jérôme Guyot</span>
+    <ul class="footer-links">
+      <li><a href="mailto:jerome.guyot@epfl.ch">Email</a></li>
+      <li><a href="/feed.xml">RSS</a></li>
+      <li><a href="https://github.com/Jerome-Guyot" rel="me">GitHub</a></li>
+      <li><a href="https://scholar.google.fr/citations?user=1nWlwREAAAAJ" rel="me">Google Scholar</a></li>
+      <li><a href="https://bsky.app/profile/jerome-gyt.bsky.social" rel="me">Bluesky</a></li>
+      <li><a href="https://x.com/_JeromeGuyot" rel="me">X / Twitter</a></li>
+    </ul>
+    <p class="footer-note">This site counts visits anonymously, without cookies (<a href="https://www.goatcounter.com">GoatCounter</a>).</p>
+  </footer>
+</body>
+</html>

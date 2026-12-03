@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://jerome-guyot.github.io/sitemap.xml
